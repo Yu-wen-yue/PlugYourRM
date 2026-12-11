@@ -12,11 +12,16 @@
 对外被依赖：
     .caliber       当前弹种，ControlManager 用它选弹道参数
     .bullets       弹丸列表，RenderManager 读它画弹丸与命中点
+    .shots/.hits   已发射数与命中数，RenderManager 读它显示命中率（R 复位时清零）
     .pull_trigger()  手动开火
 
 约定：
     弹种当前固定 17mm（cfg.bullet 里另有 42mm，本仿真未启用）。
     弹种随车变化留到真正需要时再做，现在不做半成品。
+    锁血（lock_hp）只拦扣血：命中判定、hit_pos 与红叉在 _resolve_hit 里已完成，
+    锁血不改变它们——这是"检验自瞄可靠性"时能看到命中、但靶不倒的原因。
+    shots / hits 是给"命中率"用的纯计数：fire_bullet 记一发、_resolve_hit 记一中，
+    几何上打中就算（含锁血时、含能量机关未计分的命中），R 复位时归零。
 
 时序：
     Simulator._advance 的顺序是 motion -> aim -> bullet -> sensor。
@@ -55,6 +60,11 @@ class BulletManager:
 
         self.caliber = "17mm"
         self.manual_trigger = False
+        # 锁血：全局开关，只作用于扣血，不影响命中判定与红叉（KP3 切换）
+        self.lock_hp = False
+        # 命中率计数：fire_bullet 记一发，_resolve_hit 记一中（R 复位清零）
+        self.shots = 0
+        self.hits = 0
         self.last_fire_time = -1e9
         self._t = 0.0
 
@@ -74,6 +84,16 @@ class BulletManager:
 
     def switch_manual_trigger(self):
         self.manual_trigger = not self.manual_trigger
+
+    def switch_lock_hp(self):
+        """切换锁血，返回新状态。全场机器人与前哨站共享这一个开关。"""
+        self.lock_hp = not self.lock_hp
+        return self.lock_hp
+
+    @property
+    def hit_rate(self):
+        """命中率 0~1；还没开过火时返回 None（显示端自己决定怎么画）。"""
+        return self.hits / self.shots if self.shots else None
 
     def pull_trigger(self):
         """按当前枪口朝向立即发一颗（手动开火，不受 auto_fire 约束）。"""
@@ -100,6 +120,8 @@ class BulletManager:
                         drag_cd=spec.drag_cd, damage=spec.damage,
                         shooter=shooter)
         self.bullets.append(bullet)
+        # 计数只在真正出膛这一刻加，pending_fires 里排队的、车被删而取消的都不算
+        self.shots += 1
         return bullet
 
     # ---------------------------------------------------------- 主循环
@@ -153,6 +175,8 @@ class BulletManager:
             bullet.hit_pos = hit_pos
             bullet.hit_target = (target.entity_type, armor.armor_id)
             bullet.hit_time = t
+            # 计数在锁血判断之前：锁血只拦扣血，命中率照样算
+            self.hits += 1
             if target.entity_type == EntityType.Rune:
                 self._resolve_rune_hit(bullet, target, armor, hit_pos, t)
             else:
@@ -195,6 +219,10 @@ class BulletManager:
                              DrawText(text=text, color=color))
 
     def _resolve_entity_hit(self, bullet, target, t):
+        # 锁血只拦这一行：bullet.hit / hit_pos 已经在 _resolve_hit 里写好了，
+        # 红叉与命中统计照旧，hp 与 alive 不动。
+        if self.lock_hp:
+            return
         target.health.take_damage(bullet.damage, t)
 
     # ---------------------------------------------------------- 目标
@@ -232,3 +260,7 @@ class BulletManager:
         self.pending_fires.clear()
         self.manual_trigger = False
         self.last_fire_time = -1e9
+        # 命中率计数跟着 R 一起清零（它就是"这一局打得怎么样"的统计）
+        self.shots = 0
+        self.hits = 0
+        # lock_hp 故意不清：它是观察工具，R 复位后应保持用户选择的状态

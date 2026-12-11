@@ -1,5 +1,5 @@
 # sim/render/info_panel.py
-"""InfoPanel：观测 / 跟踪 / 血量 / 能量机关 / 调试文本。
+"""InfoPanel：观测 / 跟踪 / 命中率 / 血量 / 锁血 / 能量机关 / 调试文本。
 
 字号与列数自适应：先按展开后的实际行数排版，行数超出就缩小字号。
 """
@@ -27,7 +27,8 @@ class InfoPanel:
         pass
 
     # ---------------------------------------------------------------- 主入口
-    def draw(self, robots, outpost, rune, obs, pred, stats, draw_texts):
+    def draw(self, robots, outpost, rune, obs, pred, stats, draw_texts,
+             lock_hp=False, shots=0, hits=0):
         vp = self.viewport
         rect = vp.info_rect
         c = self.resources.c
@@ -35,7 +36,8 @@ class InfoPanel:
         pg.draw.rect(vp.screen, _BG, rect)
         pg.draw.rect(vp.screen, _BORDER, rect, 2)
 
-        rows = self._build_rows(robots, outpost, rune, obs, pred, stats, draw_texts)
+        rows = self._build_rows(robots, outpost, rune, obs, pred, stats,
+                                draw_texts, lock_hp, shots, hits)
         font, lines_per_row, col_count, title_height, label_width, col_width, line_height = \
             self._layout(rows, rect)
 
@@ -44,7 +46,8 @@ class InfoPanel:
                         title_height, label_width, col_width, line_height)
 
     # ---------------------------------------------------------------- 行构建
-    def _build_rows(self, robots, outpost, rune, obs, pred, stats, draw_texts):
+    def _build_rows(self, robots, outpost, rune, obs, pred, stats, draw_texts,
+                    lock_hp=False, shots=0, hits=0):
         c = self.resources.c
         rows = []
 
@@ -75,7 +78,16 @@ class InfoPanel:
             kv("armors", len(pred.armors) if pred.armors else 0, c.bullet)
         kv("pipeline fps", f"{stats.fps:.1f}", c.bullet)
 
+        header("SHOT")
+        kv("已发射", f"{shots} 发", c.observation)
+        if shots > 0:
+            kv("命中率", f"{hits / shots * 100:.1f}%  ({hits}/{shots})", c.armor)
+        else:
+            kv("命中率", "—", c.robot_dead)
+
         header("HEALTH")
+        kv("锁血(KP3)", "开" if lock_hp else "关",
+           c.hit if lock_hp else c.robot_dead)
         for robot in robots:
             health = robot.health
             kv(robot.name, f"{health.hp:.0f}/{health.max_hp:.0f}",

@@ -58,7 +58,10 @@ class RenderManager:
 
         self.main_view.draw(robots, controlled, outpost, rune, bullets, obs, pred)
         self.camera_view.draw(robots, controlled, outpost, rune, bullets, obs, pred)
-        self.info_panel.draw(robots, outpost, rune, obs, pred, stats, texts)
+        self.info_panel.draw(robots, outpost, rune, obs, pred, stats, texts,
+                             self.bullet_manager.lock_hp,
+                             self.bullet_manager.shots,
+                             self.bullet_manager.hits)
         if self.curve_panel.visible:
             self.curve_panel.draw()
 

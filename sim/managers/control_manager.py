@@ -4,6 +4,8 @@
 定位：**伺服 + 物理层**。它不判"该不该打"（归自瞄），只判"物理上能不能现在打"：
     - 用户总开关 auto_aiming（KP9）与 auto_fire（KP8）
     - 冷却（自瞄建议的 solution.cooldown > 0 则用；否则用电控默认）
+    - 指令有效期：超过 cfg.sim.aim.stale_limit 没刷新的 ShotSolution 视为没有指令
+      （comm 只存"最后一条"，它会一直躺着，不清就拿它开火/转向）
     - 单发模式下的"新一发"判据：
         * fire_key 非 None：看 fire_key 是否变化。
         * fire_key 为 None（车虚拟点）：看 fire 的上升沿。
@@ -24,6 +26,8 @@ class ControlManager:
 
         a = cfg.sim.aim
         self.cooldown_default = float(a.cooldown)
+        #: 一条 ShotSolution 的有效期。comm 里存的是"最后一条"，它不会自己消失。
+        self.stale_limit = float(a.stale_limit)
 
         self._last_fire_time = None
         self._last_fire_key = None
@@ -41,9 +45,21 @@ class ControlManager:
             self._prev_fire = False
             return
 
+        # ---- 指令的有效期 ----
+        # comm 缓存的是"最后一条"指令，它不会自己消失：目标一离开视野，
+        # custom 就不再发布，但这条旧的 ShotSolution 还会被每帧取出来用，
+        # 于是云台朝"最后一次看到目标的地方"一直转、还按旧指令开火。
+        # 所以这里按时间戳判新旧——太旧的指令当作没有指令。
+        stale = False
+        if solution is not None and t is not None:
+            if float(t) - float(solution.timestamp) > self.stale_limit:
+                solution = None
+                stale = True
+
         if solution is None:
             self._hold(gimbal)
-            self._publish_fire(False, reason="no_solution")
+            self._publish_fire(
+                False, reason="stale_solution" if stale else "no_solution")
             self._prev_fire = False
             return
 

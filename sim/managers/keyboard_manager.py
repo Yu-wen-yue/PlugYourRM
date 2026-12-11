@@ -16,7 +16,8 @@
        把旋转压成一个标量会把俯仰塞进进偏航通道，这个错误在形状上被杜绝。
 
 开火开关的分工：KP9 = 自动瞄准、KP8 = 自动开火（都在 gimbal，作用于受控车）、
-KP0 = 手动连发（在 BulletManager，不受 auto_fire 约束，用于不开自瞄试弹道）。
+KP0 = 手动连发（在 BulletManager，不受 auto_fire 约束，用于不开自瞄试弹道）、
+KP3 = 锁血（在 BulletManager，全场实体命中照旧但不扣血）。
 """
 from __future__ import annotations
 
@@ -78,6 +79,7 @@ class KeyboardManager:
             pg.K_KP9: self._toggle_auto_aiming,
             pg.K_KP8: self._toggle_auto_fire,
             pg.K_KP0: self._toggle_manual_trigger,
+            pg.K_KP3: self._toggle_lock_hp,
             pg.K_KP7: self._cycle_preset,
             pg.K_m: self._toggle_curve_panel,
             pg.K_KP4: self._cycle_curve_preset,
@@ -208,6 +210,10 @@ class KeyboardManager:
 
     def _toggle_manual_trigger(self) -> None:
         self.simulator.bullet_manager.switch_manual_trigger()
+
+    def _toggle_lock_hp(self) -> None:
+        """KP3：锁血开关（全场机器人与前哨站，命中照旧出红叉、只不扣血）。"""
+        self.simulator.bullet_manager.switch_lock_hp()
 
     def _cycle_preset(self) -> None:
         """KP7：目标机动预设循环（只作用于非受控底盘）。"""

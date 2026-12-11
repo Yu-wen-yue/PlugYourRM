@@ -86,7 +86,19 @@ class Gimbal(Rigid):
         self.set_auto_aiming(not self.auto_aiming)
 
     def set_auto_aiming(self, on: bool) -> None:
-        self.auto_aiming = bool(on)
+        on = bool(on)
+        if on and not self.auto_aiming:
+            # 重新开启自瞄时，先把指令对齐到当前姿态。
+            # 关闭期间没有谁写 target_*：它们还停在上一次自瞄算出的角度，
+            # 而那个目标可能早就离开视野了。直接 apply_control 会让云台
+            # "回忆"起那个位置并甩过去——屏幕上什么都没有，它却自己转。
+            self._sync_target_to_pose()
+        self.auto_aiming = on
+
+    def _sync_target_to_pose(self) -> None:
+        """把期望角与期望角速度/角加速度对齐到当前姿态（即"原地待命"）。"""
+        self.set_target(float(self.world_rpy[2]), 0.0, 0.0,
+                        float(self.world_rpy[1]), 0.0, 0.0)
 
     def switch_auto_fire(self) -> None:
         self.set_auto_fire(not self.auto_fire)

@@ -42,15 +42,15 @@ core 不知道自己会为谁服务。它定义"消息长什么样"和"扩展点
 
 `core/bus/dataflow/` 定义系统里流动的全部消息类型：
 
-| 消息 | 方向 | 含义 |
-|---|---|---|
-| `DetectionFrame` | sim → custom | 一帧检测（只有 2D 图像点） |
-| `SelfState` | sim → custom | 一帧自车状态（云台/相机/枪口位姿） |
-| `Observation` | custom 内部 | 一帧位姿观测（3D 位置 + 朝向） |
-| `Prediction` | custom → sim | 一帧目标预测（未来时刻的位置，供渲染画点） |
-| `ShotSolution` | custom → sim | 自瞄的火控指令（角度 + 前馈 + fire / mode / key） |
-| `DrawText` | 任意 → 渲染 | 调试文本 |
-| `PipelineStats` | custom → 渲染 | custom 循环的运行时度量（fps） |
+| 消息               | 方向           | 含义                                              |
+| ------------------ | -------------- | ------------------------------------------------- |
+| `DetectionFrame` | sim → custom  | 一帧检测（只有 2D 图像点）                        |
+| `SelfState`      | sim → custom  | 一帧自车状态（云台/相机/枪口位姿）                |
+| `Observation`    | custom 内部    | 一帧位姿观测（3D 位置 + 朝向）                    |
+| `Prediction`     | custom → sim  | 一帧目标预测（未来时刻的位置，供渲染画点）        |
+| `ShotSolution`   | custom → sim  | 自瞄的火控指令（角度 + 前馈 + fire / mode / key） |
+| `DrawText`       | 任意 → 渲染   | 调试文本                                          |
+| `PipelineStats`  | custom → 渲染 | custom 循环的运行时度量（fps）                    |
 
 每个 dataclass 的 docstring 里写着**字段的语义约定**——比如 `Prediction.armors[0]` 是"未来时刻"的位置，不是当前；`ShotSolution.fire` 是自瞄的推荐，不是电控的裁决。这些约定比字段本身更重要。
 

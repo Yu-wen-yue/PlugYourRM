@@ -24,7 +24,10 @@ sim:
     min_edge_px: 4.0
 
   aim:
-    stale_limit: 0.6
+    # 最后一条 ShotSolution 超过这么久没刷新，就当作"这一帧没有目标"：
+    # 电控改为保持当前姿态，不再朝旧角度转，也不再按旧指令开火。
+    # 观测 50Hz（20ms 一帧）、解算 300Hz，正常的老化是 0~20ms，这里留 7 倍余量。
+    stale_limit: 0.15
     slew_limit_deg: 450.0
     pitch_slew_deg: 360.0
     # 车 / 前哨的默认冷却。

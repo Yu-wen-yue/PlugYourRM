@@ -33,6 +33,11 @@ class Keeper:
         self._stop = False
         self._death_reported = False
 
+        # tick() 跑在设备线程、reset() 由 sim 线程通过 sys_bus 同步调用。
+        # 两件事必须互斥：复位恰好在 tick 中途落地时，tracker 会一边被清空
+        # 一边继续处理复位前的观测，状态就撕裂了。
+        self._lock = threading.Lock()
+
         self.stats = {"errors": 0}
 
         # 只订 reset：sim 复位后通知 custom
@@ -40,7 +45,8 @@ class Keeper:
 
     def _on_reset(self, _payload=None):
         if self._reset_custom is not None:
-            self._reset_custom()
+            with self._lock:
+                self._reset_custom()
 
     # ------------------------------------------------------------ 线程
     def run(self):
@@ -60,7 +66,8 @@ class Keeper:
             start = time.perf_counter()
             try:
                 if self._tick is not None:
-                    self._tick()
+                    with self._lock:
+                        self._tick()
             except Exception:
                 self.stats["errors"] += 1
                 self._report_death()

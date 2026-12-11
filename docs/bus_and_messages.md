@@ -101,6 +101,12 @@ class SimComm:
 
 **它只做两件事：发检测+状态，收控制。** 不碰 sys_bus、不认识 custom、不知道 pipeline 分几段。
 
+**一条例外规则（指令会作废）**：缓存的是"最后一条"，它不会自己过期。所以 `publish_frame` 发现这一帧
+`frame.detections` 为空（相机什么都没看到）时，会顺手把 `_latest_control` 清成 `None`——否则电控
+会拿着"最后看到目标时的角度"一直转、一直开火。清一次就够，之后保持 `None`，直到 custom 再发。
+`control_manager` 另有第二道闸：指令的 `timestamp` 比当前 sim 时间旧 `cfg.sim.aim.stale_limit` 以上，
+同样当作没有指令（防 custom 线程停发）。
+
 ### 4.2 CustomComm
 
 ```python
@@ -141,10 +147,10 @@ class CustomComm:
 
 **custom 不碰 sys_bus。** 它是 sim 内部的通道：
 
-| topic | 发布方 | 消费方 | payload |
-|---|---|---|---|
-| `fire` | ControlManager | BulletManager | dict（is_fire + reason 等诊断字段） |
-| `reset` | Simulator | Keeper | None（通知 custom 复位） |
+| topic     | 发布方         | 消费方        | payload                             |
+| --------- | -------------- | ------------- | ----------------------------------- |
+| `fire`  | ControlManager | BulletManager | dict（is_fire + reason 等诊断字段） |
+| `reset` | Simulator      | Keeper        | None（通知 custom 复位）            |
 
 **它和 public_bus 的区别是"谁在用"**：
 
@@ -292,8 +298,8 @@ class ShotSolution:
 - **`fire` 是"推荐"，不是"裁决"**——它说的是"自瞄认为该打了"（板朝向 / 灯臂点亮 / 板接近虚拟点），**不是"云台到位了"**。电控拿到 `fire=True` 后还要过自己的关：用户开关（KP9 / KP8）、单发判据、冷却。
 - **`cooldown` 是建议值**——留 0 就用电控默认（`cfg.sim.aim.cooldown`，0.1s）；符要给更大的值（比如 0.8s）。
 - **`fire_mode`**：
-    - `"auto"`（连发）：`fire=True` 就打，电控按冷却节流。
-    - `"single"`（单发）：电控按 `fire_key` 变化或 `fire` 上升沿判"新一发"。
+  - `"auto"`（连发）：`fire=True` 就打，电控按冷却节流。
+  - `"single"`（单发）：电控按 `fire_key` 变化或 `fire` 上升沿判"新一发"。
 - **`fire_key`** 是自瞄对"当前瞄哪块板/灯臂"的**估计**——车是装甲板 id，符是灯臂 id，虚拟点模式为 `None`。**不是上帝视角**：它是自瞄从观测角度推出来的，连续帧上同一块板 id 稳定；同一辆车从不同角度看可能估出不同编号，但那和"仿真器告诉它这是几号"是两回事。
 - **`timestamp` 必须与产生它的那条 `Prediction` 一致**。
 

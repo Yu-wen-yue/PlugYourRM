@@ -67,6 +67,11 @@ class Pipeline:
         public_bus().publish(PublicMessages.PIPELINE_STATS, PipelineStats(fps=fps))
 
     def reset(self) -> None:
+        # 先扔掉 comm 里缓存的输入：复位后 sim 时间从 0 重新开始，而缓存里那一帧
+        # 还带着复位**之前**的时间戳（例如 2.0 s）。下一 tick 若把它喂给刚清空的
+        # tracker，观测时间戳会凭空跳到未来，把"同一帧只处理一次"的水位卡住——
+        # 之后每一帧都被当成重复帧丢掉，直到 sim 时间重新追上那个旧时间戳。
+        self.comm.reset()
         self._tick_times.clear()
         self.pose_solver.reset()
         self.tracker.reset()
